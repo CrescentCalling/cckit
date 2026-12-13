@@ -64,7 +64,19 @@ Main changes only through squash-merged pull requests. GitHub's free plan cannot
 - The **Main guard** workflow fails if a push to `main` is forced, moves it backwards, or adds a commit that is not a pull request's squash merge. GitHub notifies whoever triggered the run, depending on their notification settings, so check the Actions tab after anything unusual.
 - `AGENTS.md` tells every agent to use branches and pull requests.
 
-These are detection, not prevention. A direct push can use `--no-verify`, skip workflows with a `[skip ci]` message, or edit the guard itself, and the guard runs from the pushed revision. If your GitHub plan supports it, replace them with a ruleset that requires a pull request and the CI check.
+These are detection, not prevention. A direct push can use `--no-verify`, skip workflows with a `[skip ci]` message, or edit the guard itself, and the guard runs from the pushed revision.
+
+### Real enforcement on a public repo
+
+GitHub rulesets block these pushes instead of only flagging them. They work on public repos on every plan, and on private repos only on paid plans. Set one up after the first push, once `main` exists on GitHub:
+
+1. In the repo on GitHub, open **Settings > Rules > Rulesets > New ruleset > New branch ruleset**.
+2. Name it `main`, set **Enforcement status** to **Active**, and under **Target branches** add **Include default branch**.
+3. Turn on **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (under its options, allow only the **Squash** merge method) and **Require status checks to pass**. Add the status check `check`, the CI job. It shows up in the list once CI has run at least once.
+4. Leave the bypass list empty, so the rule applies to admins too. Save.
+5. Test it: a direct `git push` to `main` with the hooks skipped should now be rejected by GitHub.
+
+Keep the hooks and the Main guard as well. The hooks fail faster, before anything leaves your machine, and the guard still covers anything the ruleset misses.
 
 ## Known pitfalls
 
