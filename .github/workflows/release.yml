@@ -1,0 +1,103 @@
+name: Release
+
+# A v* tag builds and publishes a GitHub release. Running the workflow by hand
+# builds the same artifacts without publishing (a dry run).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to stamp into the dry-run build (no leading v)"
+        required: false
+        default: "0.0.0-dryrun"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Pick the version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = "tag" ]; then v="${REF_NAME#v}"; else v="${INPUT_VERSION:-0.0.0-dryrun}"; fi
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::not a version: $v"
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - run: go test ./...
+
+      - name: Build and zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          # Asset names use the OS and architecture words Rokit detects
+          # (macos/linux/windows, aarch64/x86_64), so `rokit add` picks the right one.
+          for target in darwin/arm64:macos-aarch64 darwin/amd64:macos-x86_64 \
+                        linux/amd64:linux-x86_64 linux/arm64:linux-aarch64 \
+                        windows/amd64:windows-x86_64; do
+            goos_arch="${target%%:*}"; label="${target#*:}"
+            goos="${goos_arch%/*}"; goarch="${goos_arch#*/}"
+            exe="cckit"; [ "$goos" = "windows" ] && exe="cckit.exe"
+            work="$(mktemp -d)"
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
+              -ldflags "-s -w -X github.com/jscollins-dev/cckit/internal/version.Version=${VERSION}" \
+              -o "$work/$exe" .
+            cp LICENSE "$work/LICENSE"
+            (cd "$work" && zip -q -X "cckit-${VERSION}-${label}.zip" "$exe" LICENSE)
+            mv "$work/cckit-${VERSION}-${label}.zip" dist/
+          done
+          (cd dist && sha256sum ./*.zip | sed 's# \./# #' > checksums.txt)
+          cat dist/checksums.txt
+
+      - name: Smoke-test the linux-x86_64 build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          unzip -q -o "dist/cckit-${VERSION}-linux-x86_64.zip" cckit -d "$RUNNER_TEMP/smoke"
+          test "$("$RUNNER_TEMP/smoke/cckit" version)" = "cckit ${VERSION}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cckit-${{ steps.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cckit-${{ needs.build.outputs.version }}
+          path: dist
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --repo "$REPO" --title "cckit $TAG" --generate-notes --verify-tag

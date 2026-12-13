@@ -1,0 +1,148 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Go tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt needed: $unformatted"
+            exit 1
+          fi
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Cross-compile every release target
+        run: |
+          set -euo pipefail
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; do
+            CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" go build -trimpath -o /dev/null .
+          done
+
+  e2e:
+    name: End to end (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rokit_asset: linux-x86_64
+            rokit_sha256: "951a7f3ec3d2a5e021fd1867d32f69f010ee4c2927f644b759578afc59c65fc0"
+          - os: macos-latest
+            rokit_asset: macos-aarch64
+            rokit_sha256: "eb8e6b4f8026db2b80ad0887c50f342958ecdbacbdeda2fd6028b3c4f774a3ee"
+    runs-on: ${{ matrix.os }}
+    env:
+      GIT_AUTHOR_NAME: cckit e2e
+      GIT_AUTHOR_EMAIL: e2e@example.com
+      GIT_COMMITTER_NAME: cckit e2e
+      GIT_COMMITTER_EMAIL: e2e@example.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build cckit
+        run: go build -trimpath -o "$RUNNER_TEMP/cckit" .
+
+      - name: Install Rokit (checksum-verified)
+        env:
+          ROKIT_VERSION: "1.2.0"
+          ROKIT_ASSET: ${{ matrix.rokit_asset }}
+          ROKIT_SHA256: ${{ matrix.rokit_sha256 }}
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/rokit.zip"
+          curl -sSfL -o "$zip" \
+            "https://github.com/rojo-rbx/rokit/releases/download/v${ROKIT_VERSION}/rokit-${ROKIT_VERSION}-${ROKIT_ASSET}.zip"
+          if command -v sha256sum >/dev/null; then sum="$(sha256sum "$zip")"; else sum="$(shasum -a 256 "$zip")"; fi
+          if [ "${sum%% *}" != "$ROKIT_SHA256" ]; then
+            echo "::error::Rokit zip failed checksum verification."
+            exit 1
+          fi
+          unzip -q -o "$zip" rokit -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/rokit" self-install
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+
+      - name: cckit init, rokit install and the generated scripts/check.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rokit authenticate github --token "$GH_TOKEN"
+          # Remove the stored token even if a step fails.
+          trap 'rokit authenticate github --remove' EXIT
+          game="$RUNNER_TEMP/game"
+          "$RUNNER_TEMP/cckit" init "$game" --name "E2E Game" --group 1 --place 2 --universe 3 --yes
+
+      - name: Generated project state
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/game"
+          test "$(git config core.hooksPath)" = ".githooks"
+          test "$(git symbolic-ref --short HEAD)" = "main"
+          test "$(git rev-list --count HEAD)" = "1"
+          if git commit --allow-empty -q -m "Try main"; then
+            echo "::error::pre-commit hook allowed a commit on main"
+            exit 1
+          fi
+          # Doctor exits 1 on any failure; branch-on-main is only a warning.
+          "$RUNNER_TEMP/cckit" doctor
+          "$RUNNER_TEMP/cckit" doctor --json > "$RUNNER_TEMP/doctor.json"
+
+  scrub:
+    name: Scrub private identifiers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Search the tree and the full history
+        run: |
+          set -euo pipefail
+          # Bracketed so this file does not match its own patterns.
+          patterns=(
+            -e '52531021[5]'
+            -e '12759981094495[0]'
+            -e '1078663685[6]'
+            -e '9385748062516[4]'
+            -e '11647715319476[7]'
+            -e '/Users/[Jj]erem[y]'
+            -e '[Jj]erem[y]@'
+            -e 'AIO[S]'
+            -e '[Aa]ura[ _-]?[Aa]scendant[s]'
+          )
+          found=0
+          if git grep -n -I -E "${patterns[@]}"; then
+            echo "::error::private identifiers found in the tree (listed above)"
+            found=1
+          fi
+          if git log -p --all --format=fuller | grep -n -E "${patterns[@]}"; then
+            echo "::error::private identifiers found in the history (listed above)"
+            found=1
+          fi
+          exit $found
