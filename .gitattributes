@@ -1,0 +1,3 @@
+# The template is embedded byte for byte: keep LF endings on every OS, or the
+# generated shell scripts break.
+* text=auto eol=lf
