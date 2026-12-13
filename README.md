@@ -31,7 +31,7 @@ rokit update --global cckit
 cckit version
 ```
 
-If `cckit` (or any Rokit tool) stops running after `rokit update`, run `rokit self-install` to relink it. This is a known Rokit bug ([rojo-rbx/rokit#115](https://github.com/rojo-rbx/rokit/issues/115)). Projects you already made are not changed by an update; only new `cckit init` runs use the new template.
+If `cckit` (or any Rokit tool) stops running after `rokit update`, run `rokit install` to download the version `rokit update` recorded. This is a known Rokit bug ([rojo-rbx/rokit#115](https://github.com/rojo-rbx/rokit/issues/115)). Projects you already made are not changed by an update; only new `cckit init` runs use the new template.
 
 ---
 

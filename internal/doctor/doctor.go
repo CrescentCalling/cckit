@@ -413,4 +413,4 @@ func checkStudioMCP(e Env) Check {
 
 // toolFix covers a Rokit bug: `rokit update` can record a new version without
 // installing it, leaving the launcher broken (rojo-rbx/rokit#115).
-const toolFix = "rokit install; if the tool still fails after a rokit update, run rokit self-install (rojo-rbx/rokit#115)"
+const toolFix = "rokit install (also needed after rokit update, which can record a new version without installing it: rojo-rbx/rokit#115)"
