@@ -6,8 +6,8 @@ cckit turns an empty folder into a working Roblox game project: Rojo sync, pinne
 
 Pick one:
 
-- **Download:** get the zip for your system from the [Releases](https://github.com/jscollins-dev/cckit/releases) page, unzip it, and put `cckit` (or `cckit.exe`) somewhere on your PATH. No GitHub account needed. The binaries are not signed: on macOS, if the system blocks a downloaded `cckit`, run `xattr -d com.apple.quarantine cckit` once. `checksums.txt` on the release lists the SHA-256 of every zip.
-- **Rokit:** `rokit add --global jscollins-dev/cckit`
+- **Download:** get the zip for your system from the [Releases](https://github.com/CrescentCalling/cckit/releases) page, unzip it, and put `cckit` (or `cckit.exe`) somewhere on your PATH. No GitHub account needed. The binaries are not signed: on macOS, if the system blocks a downloaded `cckit`, run `xattr -d com.apple.quarantine cckit` once. `checksums.txt` on the release lists the SHA-256 of every zip.
+- **Rokit:** `rokit add --global CrescentCalling/cckit`. Rokit asks you to trust a new tool the first time; an agent or script that cannot answer the prompt runs `rokit trust CrescentCalling/cckit` first.
 
 ## Use
 

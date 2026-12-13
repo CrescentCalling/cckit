@@ -7,8 +7,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/jscollins-dev/cckit/internal/doctor"
-	"github.com/jscollins-dev/cckit/internal/version"
+	"github.com/CrescentCalling/cckit/internal/doctor"
+	"github.com/CrescentCalling/cckit/internal/version"
 )
 
 // Exit codes.

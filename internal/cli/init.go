@@ -12,9 +12,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/jscollins-dev/cckit/internal/doctor"
-	"github.com/jscollins-dev/cckit/internal/scaffold"
-	"github.com/jscollins-dev/cckit/internal/version"
+	"github.com/CrescentCalling/cckit/internal/doctor"
+	"github.com/CrescentCalling/cckit/internal/scaffold"
+	"github.com/CrescentCalling/cckit/internal/version"
 )
 
 type initOptions struct {

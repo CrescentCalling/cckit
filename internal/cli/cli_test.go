@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jscollins-dev/cckit/internal/scaffold"
+	"github.com/CrescentCalling/cckit/internal/scaffold"
 )
 
 func TestParseInitArgs(t *testing.T) {

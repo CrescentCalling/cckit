@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/jscollins-dev/cckit/internal/cli"
+	"github.com/CrescentCalling/cckit/internal/cli"
 )
 
 func main() {
