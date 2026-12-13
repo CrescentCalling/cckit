@@ -213,9 +213,9 @@ func checkTools(e Env, tools []Tool, isProject bool) []Check {
 		case err == exec.ErrNotFound:
 			out = append(out, Check{Name: name, Status: Fail, Message: t.Name + " is not on PATH", Fix: "rokit install (and make sure ~/.rokit/bin is on PATH)"})
 		case err != nil:
-			out = append(out, Check{Name: name, Status: Fail, Message: t.Name + " --version failed: " + firstLine(out1), Fix: "rokit install"})
+			out = append(out, Check{Name: name, Status: Fail, Message: t.Name + " --version failed: " + firstLine(out1), Fix: toolFix})
 		case !containsVersion(out1, t.Version):
-			out = append(out, Check{Name: name, Status: Fail, Message: "expected " + t.Version + ", got " + firstLine(out1), Fix: "rokit install"})
+			out = append(out, Check{Name: name, Status: Fail, Message: "expected " + t.Version + ", got " + firstLine(out1), Fix: toolFix})
 		default:
 			out = append(out, Check{Name: name, Status: Pass, Message: t.Version})
 		}
@@ -410,3 +410,7 @@ func checkStudioMCP(e Env) Check {
 	return Check{Name: name, Status: Warn, Message: "Roblox Studio MCP server not found at the standard path",
 		Fix: "install or update Roblox Studio, then enable Assistant > Manage MCP Servers > Enable Studio as MCP server"}
 }
+
+// toolFix covers a Rokit bug: `rokit update` can record a new version without
+// installing it, leaving the launcher broken (rojo-rbx/rokit#115).
+const toolFix = "rokit install; if the tool still fails after a rokit update, run rokit self-install (rojo-rbx/rokit#115)"

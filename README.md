@@ -24,6 +24,15 @@ cckit doctor
 
 Checks Rokit, the pinned tool versions, the Rojo Studio plugin, git hooks, your branch, leftover Aftman files and the Roblox Studio MCP server, with a one-line fix for each problem. Add `--json` for agents.
 
+## Updating
+
+```sh
+rokit update --global cckit
+cckit version
+```
+
+If `cckit` (or any Rokit tool) stops running after `rokit update`, run `rokit self-install` to relink it. This is a known Rokit bug ([rojo-rbx/rokit#115](https://github.com/rojo-rbx/rokit/issues/115)). Projects you already made are not changed by an update; only new `cckit init` runs use the new template.
+
 ---
 
 ## What the generated project contains
