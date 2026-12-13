@@ -1,0 +1,5 @@
+# managed by cckit v0.0.0-golden
+std = "roblox"
+# Use the checked-in roblox.yml instead of downloading the API dump on each fresh machine.
+# Refresh with: selene generate-roblox-std
+roblox-std-source = "pinned"

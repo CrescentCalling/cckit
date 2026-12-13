@@ -1,0 +1,45 @@
+# managed by cckit v0.0.0-golden
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rokit (checksum-verified)
+        env:
+          ROKIT_VERSION: "1.2.0"
+          ROKIT_SHA256: "951a7f3ec3d2a5e021fd1867d32f69f010ee4c2927f644b759578afc59c65fc0"
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/rokit.zip"
+          curl -sSfL -o "$zip" \
+            "https://github.com/rojo-rbx/rokit/releases/download/v${ROKIT_VERSION}/rokit-${ROKIT_VERSION}-linux-x86_64.zip"
+          echo "${ROKIT_SHA256}  $zip" | sha256sum -c -
+          unzip -q -o "$zip" rokit -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/rokit" self-install
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+
+      - name: Install toolchain (rokit.toml)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rokit authenticate github --token "$GH_TOKEN"
+          # Remove the stored token even if install fails, before PR code runs.
+          trap 'rokit authenticate github --remove' EXIT
+          rokit install --no-trust-check
+
+      - name: Run checks
+        run: scripts/check.sh
