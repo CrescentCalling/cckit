@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Refuse pushes to main. Changes reach main only by merging a pull request on GitHub.
+# One exception: creating main on a new remote with only the root commit (the first
+# push after `cckit init`), which the Main guard workflow also accepts.
+zero="0000000000000000000000000000000000000000"
+while read -r _local_ref local_sha remote_ref remote_sha; do
+	if [ "$remote_ref" = "refs/heads/main" ]; then
+		if [ "$remote_sha" = "$zero" ] && [ "$local_sha" != "$zero" ] &&
+			[ "$(git rev-list --count "$local_sha" 2>/dev/null)" = "1" ]; then
+			continue
+		fi
+		echo "pre-push: pushing to main is not allowed. Push a branch and open a pull request." >&2
+		exit 1
+	fi
+done

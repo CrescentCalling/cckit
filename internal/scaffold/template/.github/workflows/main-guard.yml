@@ -1,0 +1,69 @@
+name: Main guard
+
+# Best-effort detection. GitHub's free plan cannot enforce pull requests on a
+# private repo, so this flags pushes to main that did not come from a GitHub
+# squash merge. A push can still skip or edit this workflow; see docs/DEVELOPMENT.md.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  require-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every pushed commit is the squash merge of a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          FORCED: ${{ github.event.forced }}
+          CREATED: ${{ github.event.created }}
+        run: |
+          set -euo pipefail
+          if [ "$FORCED" = "true" ]; then
+            echo "::error::main was force-pushed ($BEFORE -> $AFTER)."
+            exit 1
+          fi
+          if [ "$CREATED" = "true" ]; then
+            # The first push of a new repo creates main. Accept it only when main
+            # holds a single root commit (the scaffold commit from cckit init).
+            parents="$(gh api "repos/$REPO/commits/$AFTER" --jq '.parents | length')"
+            if [ "$parents" = "0" ]; then
+              echo "main was created with a single root commit; accepted as the first push."
+              exit 0
+            fi
+            echo "::error::main was created by a push, not by a merged pull request."
+            exit 1
+          fi
+
+          compare="$(gh api "repos/$REPO/compare/$BEFORE...$AFTER")"
+          status="$(jq -r '.status' <<<"$compare")"
+          total="$(jq -r '.total_commits' <<<"$compare")"
+          listed="$(jq -r '.commits | length' <<<"$compare")"
+          if [ "$status" != "ahead" ]; then
+            echo "::error::main moved to a commit that is not ahead of the previous tip (status: $status)."
+            exit 1
+          fi
+          if [ "$total" != "$listed" ]; then
+            echo "::error::push has $total commits but only $listed could be listed; audit it by hand."
+            exit 1
+          fi
+
+          bad=0
+          for sha in $(jq -r '.commits[].sha' <<<"$compare"); do
+            # Squash-only repo: each commit on main must be a PR's recorded merge commit,
+            # and a squash always makes a new commit, so it can never be the PR head itself
+            # (that would be a direct fast-forward push that GitHub marked as merged).
+            matches="$(gh api "repos/$REPO/commits/$sha/pulls" \
+              --jq "[.[] | select(.merged_at != null and .base.ref == \"main\" and .base.repo.full_name == \"$REPO\" and .merge_commit_sha == \"$sha\" and .head.sha != \"$sha\")] | length")"
+            if [ "$matches" = "0" ]; then
+              echo "::error::Commit $sha reached main without being the squash merge of a pull request."
+              bad=1
+            fi
+          done
+          exit $bad

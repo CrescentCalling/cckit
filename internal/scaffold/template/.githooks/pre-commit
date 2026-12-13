@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Refuse commits made directly on main. Work on a branch and open a pull request.
+branch="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+if [ "$branch" = "main" ]; then
+	echo "pre-commit: commits on main are not allowed. Create a branch: git switch -c <name>" >&2
+	exit 1
+fi
